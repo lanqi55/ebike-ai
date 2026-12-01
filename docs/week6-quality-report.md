@@ -14,7 +14,7 @@
 | Day 41 | 版本对比与 CI | 记录版本和配置，比较可比结果，失败仍留报告 |
 | Day 42 | 回归、演示与复盘 | 展示一次失败定位，解释证据边界 |
 
-本次只落实 Day 36。Day 37–42 尚未实现或验收；真实模型费用、前端 E2E、容量压测不包含在本次工作中。
+Day 36 学习与实践已完成，Day 37 正在小步推进。Day 38–42 尚未实现或验收；真实模型费用、前端 E2E、容量压测不包含在本次工作中。
 
 ## Day 36：先分清两个维度
 
@@ -65,7 +65,7 @@ $env:PYTHONIOENCODING = 'utf-8'
 .\venv\Scripts\python.exe -m pytest test_cases/test_work_order_api.py::test_create_preserves_unknowns_and_normalizes_aware_time -q
 ```
 
-当前 32 条 JSON 评测数据与 pytest 收集条数是不同概念；两条 live pytest 也不代表已经跑过这 32 条。旧数据标签不等于维修师确认的标准，Day 37 再逐项核对。不要为练习直接导入或运行旧 `run_evaluation.py`：它仍在模块顶层创建模型并执行评测。
+当前 32 条 JSON 评测数据与 pytest 收集条数是不同概念；两条 live pytest 也不代表已经跑过这 32 条。旧数据标签不等于维修师确认的标准，Day 37 再逐项核对。Day 36 检查时 `run_evaluation.py` 仍在模块顶层创建模型并执行评测；Day 37 的入口修复见下文。
 
 ## Day 36 本轮核验记录
 
@@ -75,7 +75,7 @@ $env:PYTHONIOENCODING = 'utf-8'
 
 本次仅新增本文及 README 入口，没有修改生产代码、测试、依赖或数据库；原有 `run_evaluation.py` 修改保留。
 
-## Day 36 学习验收（待用户完成）
+## Day 36 学习验收（已完成约定内容）
 
 先读 `test_work_order_api.py` 的 `api_client` fixture 和 `test_create_preserves_unknowns_and_normalizes_aware_time`，自己运行上述单条测试，再回答：
 
@@ -83,4 +83,29 @@ $env:PYTHONIOENCODING = 'utf-8'
 2. 用真实 Chroma、假 Embedding 的测试属于哪种验证？它还缺哪类证据？
 3. 默认测试中的真实服务用例跳过，为什么不能说“全部功能验证通过”？
 
-先讨论第一题，再逐步推进。文档和测试运行完成不等于用户已独立掌握；未收到复述前不勾选学习验收，也不自动进入 Day 37。
+用户已完成三题引导复述，其中第一题经讲解后完成，第三题经纠正区分离线证据和真实服务证据。用户反馈单条 API 测试通过，并正确解释恰好调用一次的断言；这是用户本机反馈，不是 Agent 再次独立运行。已补充该断言不证明跨请求幂等性。Day 36 约定学习收尾完成，不追加验收题。
+
+## Day 37 第一小步：导入不自动评测
+
+用户已区分真实现象与待确认原因，并指出第一条数据只能支持识别电压差异，不能据此确认电芯损坏。关键词命中不等于诊断正确；真实模式缺少 Key 时应明确停止，不能偷偷退回假模型。这些是已讨论的设计原则，不表示全部实现。
+
+本次仅将 `run_evaluation.py` 的读数据、创建模型、批量评测和写报告移入 `main()`，通过以下入口显式调用：
+
+```python
+if __name__ == "__main__":
+    main()
+```
+
+导入模块不执行 `main()`；直接运行模块仍执行原有真实评测流程，可能产生费用。离线/真实模式开关、缺 Key 的入口预检、数据校验与统一报告尚未实现，练习只运行测试，不直接运行批量评测命令。
+
+新增 `test_cases/test_evaluation_entrypoint.py`：独立子进程导入时拦截数据读取、模型构造、评测、Excel 写入及网络连接；另用假对象验证显式 `main()` 仍连接数据、两个模型、评测和报告输出。修复前导入测试在读取 `test_cases.json` 时失败，形成真实红灯证据；测试不触发付费调用。
+
+用户原有“前两条改为全部用例”的修改保持在工作区；提交入口修复时单独分离，不把用户原有修改混入提交。本步骤不改变报告位置、模型参数或评测次数。
+
+2026-12-01 定向验证命令（执行前清除当前终端 Key 和 `PYTEST_ADDOPTS`，不启用真实服务）：
+
+```powershell
+.\venv\Scripts\python.exe -m pytest test_cases/test_evaluation_entrypoint.py test_cases/test_evaluation_failures.py test_cases/test_agent_tester.py test_cases/test_week5_regression.py -q --tb=short --junitxml=reports/week6/day37-entrypoint.xml
+```
+
+结果为 **13 passed、1 条既有 LangChain 弃用警告，33.92 秒**。包含新增两条测试及相关评测回归；本次未重跑全量测试，不把 Day 36 的历史全量结果更新为本次实测。

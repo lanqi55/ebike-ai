@@ -205,7 +205,7 @@ Invoke-RestMethod -Uri "$apiUrl/health"
 .\.venv\Scripts\python.exe -m pytest -q -rs
 ```
 
-当前默认预期为 **338 条通过、19 条跳过**（第五周新增 53 条离线检查；跳过的是 2 条真实模型和 17 条真实 MySQL 测试）。配置凭据不等于授权调用；模型和数据库分别由 `--run-live`、`--run-db` 开启，只选 marker 或直接指定测试路径不会开启真实调用。
+当前收集 **359 条测试**，默认预期为 **340 条通过、19 条跳过**（Day 37 新增两条离线入口检查；本次定向 13 条通过，尚未重跑新增后的全量测试；跳过的是 2 条真实模型和 17 条真实 MySQL 测试）。配置凭据不等于授权调用；模型和数据库分别由 `--run-live`、`--run-db` 开启，只选 marker 或直接指定测试路径不会开启真实调用。
 [`pip check`](https://pip.pypa.io/en/stable/cli/pip_check/) 只检查已安装包所声明的依赖是否兼容，不能发现项目忘记声明的包，也不证明业务功能正确。
 
 ### 分类与运行命令
@@ -214,7 +214,7 @@ Invoke-RestMethod -Uri "$apiUrl/health"
 
 | marker | 当前数量 | 验证内容 |
 |---|---:|---|
-| `unit` | 202 | 电压与规则、知识来源、引用契约、组装与记忆、Embedding 失败处理、评测统计、数据库配置、Repository、工单 Service、清理及演示开关 |
+| `unit` | 204 | 电压与规则、知识来源、引用契约、组装与记忆、Embedding 失败处理、评测统计与入口、数据库配置、Repository、工单 Service、清理及演示开关 |
 | `integration` | 153 | API、顺序与并发隔离、真实 SDK 与假 HTTP、本地 Chroma 配假 Embedding、案例回归、日志、pytest 开关与 CI、数据库 fixture 清理；含 17 条需显式开启的真实 MySQL 用例 |
 | `evaluation` | 2 | Agent 诊断质量；当前两条同时标记 `live` |
 | `live` | 2（与 evaluation 重叠） | 需要真实模型或 Embedding，默认跳过 |
@@ -287,7 +287,7 @@ if ($LASTEXITCODE -ne 0) { throw "依赖检查失败" }
 if ($LASTEXITCODE -ne 0) { throw "离线测试失败，请查看 reports/ci/" }
 ```
 
-当前预期为 **338 passed、19 deselected**。默认 pytest 的 `19 skipped` 表示收集后跳过；CI 的 `19 deselected` 表示被筛选排除，两者都不证明真实模型或 MySQL 测试通过。本地命令额外使用 `--clean-alluredir` 清理该目录的旧 Allure 结果，避免重复运行混入历史报告；CI 每次使用干净的 runner。
+当前预期为 **340 passed、19 deselected**（新增入口检查后尚未全量复跑）。默认 pytest 的 `19 skipped` 表示收集后跳过；CI 的 `19 deselected` 表示被筛选排除，两者都不证明真实模型或 MySQL 测试通过。本地命令额外使用 `--clean-alluredir` 清理该目录的旧 Allure 结果，避免重复运行混入历史报告；CI 每次使用干净的 runner。
 
 pytest 直接把退出码交给 CI，没有 `continue-on-error` 或 `|| true`；测试失败会让检查变红。报告上传步骤使用 `always()`，在普通测试失败后仍上传 `offline-test-results`，保留 7 天，包含 JUnit XML 和 Allure 原始结果（不是 HTML 报告）。如果依赖安装失败，可能尚无报告，应查看失败步骤日志。退出码和失败处理依据 [pytest 文档](https://docs.pytest.org/en/stable/reference/exit-codes.html)与 [GitHub Actions 文档](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idstepscontinue-on-error)。
 
@@ -343,7 +343,7 @@ pytest 直接把退出码交给 CI，没有 `continue-on-error` 或 `|| true`；
 
 ## 第六周：测试分层与质量报告
 
-[第六周学习与实验](docs/week6-quality-report.md)从 Day 36 的测试分层表开始，区分 API、数据库、RAG、Agent 的验证对象和真实依赖边界。当前只落实 Day 36；统一报告、版本比较及后续评测入口仍为待办，学习验收单独记录。
+[第六周学习与实验](docs/week6-quality-report.md)包含 Day 36 的测试分层表及 Day 37 的入口修复：导入批量评测模块不再自动评测，直接运行仍可能调用真实服务。离线/真实模式开关、统一报告和版本比较仍为待办，学习验收单独记录。
 
 ## 📊 评测框架
 
