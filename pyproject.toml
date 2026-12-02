@@ -31,6 +31,11 @@ dev = [
     "httpx==0.28.1",
     "requests==2.34.2",
 ]
+qa = [
+    # 第七周可选实验工具；默认安装不包含浏览器与压测依赖。
+    "selenium==4.54.0",
+    "locust==2.46.0",
+]
 
 [build-system]
 requires = ["setuptools>=61.0"]
@@ -46,6 +51,7 @@ markers = [
     "evaluation: Agent diagnosis quality checks",
     "live: real model or embedding calls; requires --run-live and DASHSCOPE_API_KEY",
     "db: real MySQL tests; requires --run-db and EBIKE_DB_* configuration",
+    "e2e: browser tests; requires --run-e2e and optional qa dependencies",
 ]
 
 [tool.setuptools.packages.find]

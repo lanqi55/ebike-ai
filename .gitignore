@@ -29,3 +29,5 @@ PROJECT_STATUS.md
 
 # ===== Allure 报告（运行生成的）=====
 reports/
+frontend/node_modules/
+frontend/dist/

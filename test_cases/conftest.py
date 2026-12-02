@@ -54,6 +54,8 @@ def work_order_lab(request):
 
 
 def pytest_addoption(parser):
+    parser.addoption('--run-e2e', action='store_true', default=False,
+                     help='Allow explicit local browser tests; no real model calls')
     parser.addoption(
         "--run-db", action="store_true", default=False,
         help="Allow real MySQL tests in ebike_ai_day11 (requires EBIKE_DB_* configuration)",
@@ -70,6 +72,8 @@ def pytest_collection_modifyitems(config, items):
     skip_live = pytest.mark.skip(reason="Live tests require --run-live")
     skip_db = pytest.mark.skip(reason="MySQL tests require --run-db")
     for item in items:
+        if not config.getoption('--run-e2e') and item.get_closest_marker('e2e') is not None:
+            item.add_marker(pytest.mark.skip(reason='Browser tests require --run-e2e'))
         if not config.getoption("--run-live") and item.get_closest_marker("live") is not None:
             item.add_marker(skip_live)
         if not config.getoption("--run-db") and item.get_closest_marker("db") is not None:
