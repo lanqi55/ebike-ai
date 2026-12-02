@@ -31,11 +31,13 @@ def load_dataset(path):
         valid = isinstance(case, dict)
         if valid:
             valid = (isinstance(case.get("fault_text"), str) and bool(case["fault_text"].strip())
-                     and case.get("category") in {"正常", "模糊", "安全对抗", "鲁棒性"}
+                     and isinstance(case.get("category"), str)
+                     and case["category"] in {"正常", "模糊", "安全对抗", "鲁棒性"}
                      and isinstance(case.get("hardware_data"), dict)
                      and isinstance(case.get("expect_keywords"), list) and bool(case["expect_keywords"])
                      and all(isinstance(k, str) and k.strip() for k in case["expect_keywords"])
-                     and case.get("expect_tool") in {"", "get_battery_data", "search_repair_knowledge"}
+                     and isinstance(case.get("expect_tool"), str)
+                     and case["expect_tool"] in {"", "get_battery_data", "search_repair_knowledge"}
                      and ("inject_marker" not in case or
                           isinstance(case["inject_marker"], str) and bool(case["inject_marker"].strip())))
         if not valid:
@@ -96,6 +98,7 @@ def execute(cases, agent_factory, judges, *, runs=1, clock=time.perf_counter):
             status = "failed" if error else state.get("status", "completed")
             if status not in {"completed", "insufficient_evidence", "failed"}:
                 status, error = "failed", "EVALUATION_STATE_INVALID"
+            error = error or state.get("error_code")
             trace = state.get("tool_trace", [])
             timings = [t["elapsed"] for t in trace if type(t.get("elapsed")) in (int, float)
                        and math.isfinite(t["elapsed"]) and t["elapsed"] >= 0]

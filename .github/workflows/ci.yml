@@ -34,6 +34,10 @@ jobs:
           python -m pytest -m "not live and not db" -q -rs
           --junitxml=reports/ci/junit.xml
           --alluredir=reports/ci/allure-results
+      - name: 生成离线质量报告（不调用真实模型）
+        run: python -m ebike_ai.evaluation.quality --mode offline --output reports/ci/quality
+      - name: 验证失败定位与合成版本比较
+        run: python -m scripts.week6_quality_demo --output reports/ci/quality-demo
       - name: 保存测试报告（含失败结果）
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
@@ -42,5 +46,7 @@ jobs:
           path: |
             reports/ci/junit.xml
             reports/ci/allure-results/
+            reports/ci/quality/
+            reports/ci/quality-demo/
           if-no-files-found: warn # 安装或收集失败时可能还没有报告，查看前面失败步骤
           retention-days: 7

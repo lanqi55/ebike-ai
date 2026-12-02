@@ -205,7 +205,7 @@ Invoke-RestMethod -Uri "$apiUrl/health"
 .\.venv\Scripts\python.exe -m pytest -q -rs
 ```
 
-当前收集 **359 条测试**，默认预期为 **340 条通过、19 条跳过**（Day 37 新增两条离线入口检查；本次定向 13 条通过，尚未重跑新增后的全量测试；跳过的是 2 条真实模型和 17 条真实 MySQL 测试）。配置凭据不等于授权调用；模型和数据库分别由 `--run-live`、`--run-db` 开启，只选 marker 或直接指定测试路径不会开启真实调用。
+当前收集 **388 条测试**；第六周全量离线回归 **369 通过、19 跳过、2 条既有警告**，224.02 秒（2026-12-01 运行，12-02 恢复会话后核对结果）。跳过的是 2 条真实模型和 17 条真实 MySQL 测试。配置凭据不等于授权调用；模型和数据库分别由 `--run-live`、`--run-db` 开启，只选 marker 或直接指定测试路径不会开启真实调用。
 [`pip check`](https://pip.pypa.io/en/stable/cli/pip_check/) 只检查已安装包所声明的依赖是否兼容，不能发现项目忘记声明的包，也不证明业务功能正确。
 
 ### 分类与运行命令
@@ -214,7 +214,7 @@ Invoke-RestMethod -Uri "$apiUrl/health"
 
 | marker | 当前数量 | 验证内容 |
 |---|---:|---|
-| `unit` | 204 | 电压与规则、知识来源、引用契约、组装与记忆、Embedding 失败处理、评测统计与入口、数据库配置、Repository、工单 Service、清理及演示开关 |
+| `unit` | 233 | 电压与规则、知识来源、引用契约、组装与记忆、Embedding 失败处理、评测入口与逐轮报告、比较及离线替身、数据库配置、Repository、工单 Service、清理及演示开关 |
 | `integration` | 153 | API、顺序与并发隔离、真实 SDK 与假 HTTP、本地 Chroma 配假 Embedding、案例回归、日志、pytest 开关与 CI、数据库 fixture 清理；含 17 条需显式开启的真实 MySQL 用例 |
 | `evaluation` | 2 | Agent 诊断质量；当前两条同时标记 `live` |
 | `live` | 2（与 evaluation 重叠） | 需要真实模型或 Embedding，默认跳过 |
@@ -287,7 +287,7 @@ if ($LASTEXITCODE -ne 0) { throw "依赖检查失败" }
 if ($LASTEXITCODE -ne 0) { throw "离线测试失败，请查看 reports/ci/" }
 ```
 
-当前预期为 **340 passed、19 deselected**（新增入口检查后尚未全量复跑）。默认 pytest 的 `19 skipped` 表示收集后跳过；CI 的 `19 deselected` 表示被筛选排除，两者都不证明真实模型或 MySQL 测试通过。本地命令额外使用 `--clean-alluredir` 清理该目录的旧 Allure 结果，避免重复运行混入历史报告；CI 每次使用干净的 runner。
+当前 CI 筛选预期为 **369 passed、19 deselected**。默认 pytest 的 `19 skipped` 表示收集后跳过；CI 的 `19 deselected` 表示被筛选排除，两者都不证明真实模型或 MySQL 测试通过。本地命令额外使用 `--clean-alluredir` 清理该目录的旧 Allure 结果，避免重复运行混入历史报告；CI 每次使用干净的 runner。
 
 pytest 直接把退出码交给 CI，没有 `continue-on-error` 或 `|| true`；测试失败会让检查变红。报告上传步骤使用 `always()`，在普通测试失败后仍上传 `offline-test-results`，保留 7 天，包含 JUnit XML 和 Allure 原始结果（不是 HTML 报告）。如果依赖安装失败，可能尚无报告，应查看失败步骤日志。退出码和失败处理依据 [pytest 文档](https://docs.pytest.org/en/stable/reference/exit-codes.html)与 [GitHub Actions 文档](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idstepscontinue-on-error)。
 
@@ -343,7 +343,18 @@ pytest 直接把退出码交给 CI，没有 `continue-on-error` 或 `|| true`；
 
 ## 第六周：测试分层与质量报告
 
-[第六周学习与实验](docs/week6-quality-report.md)包含 Day 36 的测试分层表及 Day 37 的入口修复：导入批量评测模块不再自动评测，直接运行仍可能调用真实服务。离线/真实模式开关、统一报告和版本比较仍为待办，学习验收单独记录。
+[第六周学习与实验](docs/week6-quality-report.md)包含测试分层、显式执行模式、六类 Judge、逐轮性能、JSON/Excel 报告、版本比较及失败定位演示。工程验证与用户学习验收分别记录。
+
+```powershell
+# 默认离线：32 条数据，每条一轮，不创建真实模型或连接现有向量库
+.\venv\Scripts\python.exe -m ebike_ai.evaluation.quality
+# 五种失败边界与合成版本退步示例
+.\venv\Scripts\python.exe -m scripts.week6_quality_demo
+```
+
+报告写入 `reports/week6/runs/<时间-编号>/report.json` 和 `report.xlsx`，可用 `--baseline <历史report.json>` 比较同口径结果。普通质量失败默认留在报告中；`--fail-on-quality` 可将其作为门禁。Agent 执行失败和评委错误始终返回非零退出码。离线固定模型的分数不是诊断准确率，历史标签仍待维修师确认。真实调用需同时提供 `--mode live --allow-live`，缺 Key 或版本知识库时停止；本轮没有执行真实评测。
+
+CI 新增离线报告和五场景演示，上传 JSON/Excel 及原有测试报告；仍无自动付费任务。2026-12-01 的 32 条离线报告生成成功、演示 5/5 通过、依赖检查通过；远端 CI 结果需单独核验。
 
 ## 📊 评测框架
 
@@ -362,7 +373,7 @@ pytest 直接把退出码交给 CI，没有 `continue-on-error` 或 `|| true`；
 
 **性能指标（3 项）**：工具调用延迟、死循环检测、工具调用成功率。
 
-批量评测：`python -m ebike_ai.evaluation.run_evaluation`，输出 Excel 报告；评测结果也通过 `POST /evaluate` 接口提供。第五周新增 `insufficient_evidence_count`，与异常 `failure_count` 分开；证据不足不计为引用检查通过。上述入口可能调用真实模型并产生费用，离线演示不使用它们。
+统一报告使用上述 `python -m ebike_ai.evaluation.quality`。旧 `python -m ebike_ai.evaluation.run_evaluation` 和 `POST /evaluate` 保留兼容，仍可能直接调用真实模型并产生费用，不受新命令的模式开关保护。旧接口的 `insufficient_evidence_count` 与 `failure_count` 分开；新报告逐轮区分状态，指标分母见第六周文档，不直接混比新旧统计。
 
 > 特点：采用**多次跑统计通过率**，解决 LLM 非确定性问题。
 
