@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from unittest.mock import MagicMock
 from uuid import uuid4
+import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -180,6 +181,33 @@ def test_tool_snapshot_does_not_follow_mutation_or_public_logs():
     first['measurements'][0]['work_order_id'] = 88
     assert tool.func()['measurements'][0]['work_order_id'] == 2
     assert tool.func()['rule_result']['status'] == 'insufficient_evidence'
+
+
+def test_selected_measurements_reach_first_model_call_without_optional_tool_call(monkeypatch):
+    from langchain_core.messages import AIMessage
+    from ebike_ai import agent_factory
+    from ebike_ai.services.workshop import run_diagnosis
+    original_factory = agent_factory.build_agent
+    inputs = []
+
+    class RecordingModel:
+        def bind_tools(self, schemas):
+            return self
+
+        def invoke(self, messages):
+            inputs.append(messages)
+            return AIMessage(content='请复检')
+
+    monkeypatch.setattr(agent_factory, 'build_agent',
+                        lambda **kwargs: original_factory(llm=RecordingModel(), **kwargs))
+    snapshot = [{'id': 7, 'work_order_id': 2, 'measurement_value': '0', 'source_type': 'SIMULATOR'}]
+    _, result = run_diagnosis('灯不亮', snapshot)
+    payload = json.loads(inputs[0][-1]['content'].split('\n', 1)[1])
+    assert payload == {'reported_symptom': '灯不亮', 'selected_measurements': snapshot}
+    assert result['input_measurement_ids'] == [7]
+    assert result['measurement_delivery'] == 'initial_prompt_and_scoped_tool'
+    assert result['tool_trace'] == []
+    assert result['status'] == 'insufficient_evidence'
 
 
 def test_unknown_commit_never_calls_model_or_retries():

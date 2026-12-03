@@ -75,7 +75,7 @@ class WorkshopRepository:
             "conclusion_text,execution_status,model_name,prompt_version,evidence_json) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
             (order_id, request_id, digest, 'TECHNICIAN' if technician else 'AI', 'FINAL' if technician else 'SUGGESTION',
              conclusion if technician else '诊断尚未完成', 'SUCCEEDED' if technician else 'RUNNING',
-             None if technician else model_name, None if technician else 'workshop-v1',
+             None if technician else model_name, None if technician else 'workshop-v2',
              json.dumps(evidence, ensure_ascii=False, allow_nan=False)),
         )
 
