@@ -137,7 +137,9 @@ Selenium 在 Windows 默认使用 Edge，其他系统默认 Chrome，可用 `EBI
 
 进入编码前已恢复离线基线：369 passed、19 skipped，`reports/week7/baseline.xml`。后端兼容性定向 85 passed；Vue 构建通过；Selenium 三条离线流程通过，三条真实库流程按开关跳过，`reports/week7/e2e.xml`。
 
-2026-12-03 最终本机全量运行达到 480 秒上限后中止，没有生成完整 JUnit，不记为通过。随后定向报告 `reports/week7/targeted-final.xml` 为 35 passed、1 failed：本周新增用例全过，旧的入口导入隔离用例超过其 30 秒期限。独立采样显示 LangChain 可选 Transformers 导入触发本机 PyTorch 加载，旧 API 导入约 41.53 秒；没有修改旧测试超时、卸载依赖或关闭用户程序。运行中曾观测到整机可用内存约 0.9 GiB，但不足以判定为唯一原因。最终版本的远端 CI 需另外核验，不用定向结果冒充全量结果。
+2026-12-03 最终本机全量运行达到 480 秒上限后中止，没有生成完整 JUnit，不记为通过。随后定向报告 `reports/week7/targeted-final.xml` 为 35 passed、1 failed：本周新增用例全过，旧的入口导入隔离用例超过其 30 秒期限。独立采样显示 LangChain 可选 Transformers 导入触发本机 PyTorch 加载，旧 API 导入约 41.53 秒；没有修改旧测试超时、卸载依赖或关闭用户程序。运行中曾观测到整机可用内存约 0.9 GiB，但不足以判定为唯一原因。
+
+代码提交 `87b4433` 的[远端 CI（47074663551）](https://github.com/lanqi55/ebike-ai/actions/runs/47074663551) 已逐步核验：Python 3.10 离线测试、质量报告及演示全部成功，Vue 构建与离线 Selenium 全部成功。CI 按项目清单安装依赖；该结果与本机旧环境超时分别记录，不能用 CI 绿灯声称本机问题已经解决。真实 MySQL 和真实模型仍未执行。
 
 - 浏览器首轮复现：第一张工单创建成功，但详情区域报 `parentNode` 异常。详情分支用数字工单 ID 作 key，与空状态分支自动 key 冲突；改用 `order-<id>` 后，三条浏览器流程通过。修复由 E2E 发现，不是压测结果。
 - 压测工具首轮在 Windows 默认 GBK 下读取 UTF-8 配置失败；实验子进程显式设置 `PYTHONUTF8=1` 后启动通过。资源统计由单个启动器改为自有进程树，回归覆盖子进程、CPU 差值历史和采样中进程退出；只清理本轮进程及临时文件。
