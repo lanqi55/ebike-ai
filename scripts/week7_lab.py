@@ -165,10 +165,15 @@ def main():
     parser.add_argument('--port', type=int, default=18007)
     parser.add_argument('--delay', type=float, default=0.1)
     parser.add_argument('--fail', action='store_true')
+    parser.add_argument('--database-path', type=Path, help='仅供实验父进程管理的新临时文件，已有文件拒绝覆盖')
     args = parser.parse_args()
     if not 0 <= args.delay <= 30:
         parser.error('演练延迟必须在 0 到 30 秒之间')
     import uvicorn
+    if args.database_path is not None:
+        lab = OfflineLab(args.database_path, fail=args.fail, delay=args.delay)
+        uvicorn.run(create_app(lab), host='127.0.0.1', port=args.port, log_level='warning')
+        return
     with TemporaryDirectory(prefix='ebike-week7-') as directory:
         lab = OfflineLab(Path(directory) / 'lab.sqlite', fail=args.fail, delay=args.delay)
         uvicorn.run(create_app(lab), host='127.0.0.1', port=args.port, log_level='warning')

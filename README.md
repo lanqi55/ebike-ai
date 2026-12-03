@@ -69,7 +69,7 @@ py -3.10 -m venv .venv
 .\.venv\Scripts\python.exe -m pytest -q -rs
 ```
 
-预期：`338 passed, 19 skipped`；两条真实模型测试需要 `--run-live`，17 条真实 MySQL 测试需要 `--run-db`，仅配置凭据不会开启调用。这里的“离线”指测试不依赖真实模型或 MySQL，依赖安装仍需要联网。跳过原因由 `-rs` 展示；跳过不等于通过。
+预期：离线用例通过；真实模型测试需要 `--run-live`，真实 MySQL 测试需要 `--run-db`，浏览器测试需要 `--run-e2e`，仅配置凭据不会开启调用。这里的“离线”指测试不依赖真实模型或 MySQL，依赖安装仍需要联网。跳过原因由 `-rs` 展示；跳过不等于通过。当前第七周实现与实测边界见[工作台实验记录](docs/week7-workshop.md)。
 
 ### A3. 生成并读取模拟数据
 
@@ -340,6 +340,19 @@ pytest 直接把退出码交给 CI，没有 `continue-on-error` 或 `|| true`；
 新建知识库使用独立的版本集合，核对后才切换清单，旧库保留；本周离线测试只使用假 Embedding 和临时库，未迁移实际知识库。旧 Word/PDF 默认未人工确认；生产规则尚无真实业务阈值。有效引用也可能对应错误的类比，仍需维修师判断。人工审核入库、真实模型质量与完整维修闭环尚未完成。
 
 2026-11-25 本地最终回归：`338 passed、19 skipped、2 warnings`，207.67 秒；`pip check` 通过，离线演示 12/12 通过。共收集 357 条，每条恰有一个主要分类。真实模型、Embedding 与 MySQL 均未开启；这些结果不是远端 CI 状态或用户学习验收。
+
+## 第七周：Vue 维修工作台与自动化验证
+
+[第七周学习与实验](docs/week7-workshop.md)包含业务流程图、接口表、待确认 SQL、Vue 页面、Selenium 和 Locust 命令。工单关联测量、诊断建议及人工审核；修正保留 AI 原文。默认演练使用假模型和临时 SQLite，不能作为真实 MySQL 或模型质量证据。
+
+```powershell
+.\venv\Scripts\python.exe -m pip install -e ".[dev,qa]"
+npm --prefix frontend ci
+npm --prefix frontend run build
+.\venv\Scripts\python.exe -m scripts.week7_lab
+```
+
+打开 [本机工作台](http://127.0.0.1:18007)。Node 需满足 `^20.19.0 || >=22.12.0`；现有本机验证使用 Node 22.19.0。停止并重启离线演练会创建新临时库，正式记录应使用经过确认的 MySQL 路线。真实库 SQL 不自动执行，浏览器测试与真实数据库测试分别需要 `--run-e2e`、`--run-db`，均不隐式开启付费模型。
 
 ## 第六周：测试分层与质量报告
 
