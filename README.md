@@ -341,6 +341,33 @@ pytest 直接把退出码交给 CI，没有 `continue-on-error` 或 `|| true`；
 
 2026-11-25 本地最终回归：`338 passed、19 skipped、2 warnings`，207.67 秒；`pip check` 通过，离线演示 12/12 通过。共收集 357 条，每条恰有一个主要分类。真实模型、Embedding 与 MySQL 均未开启；这些结果不是远端 CI 状态或用户学习验收。
 
+## Docker Compose 持久化演示
+
+在项目根目录用 Docker Compose 构建并前台启动。首次构建需要联网获取基础镜像和依赖。运行时用假模型和 SQLite，仅录入模拟数据。
+
+```bash
+docker compose build workshop
+docker compose up --no-build
+```
+
+在 Docker 宿主机打开[维修工作台](http://127.0.0.1:18007)，为演示车辆创建一张编号唯一的工单。端口只发布到宿主机回环地址。若 Docker 运行在虚拟机里，请在虚拟机内访问。另开终端，在同一项目目录验证。
+
+1. 用 `docker compose ps -q workshop` 记录容器 ID。按实际编号执行 `curl -i http://127.0.0.1:18007/work-orders/by-number/DAY52-002`，记录工单 ID 和创建时间。
+2. 执行 `docker compose restart workshop`。等 `docker compose ps` 显示 healthy 后重查，容器 ID 和工单应保持不变。健康检查只访问 `/lab-info`，需单独验证工单读写。
+3. 执行 `docker compose down`，用 `docker volume ls` 确认原卷仍在，再以原项目名执行 `docker compose up --no-build`。容器 ID 应改变，同一工单仍可查询。保留数据时不要加 `-v`，该选项会删除项目的命名卷。
+
+容器使用 `workshop-data` 卷中的 `/app/lab-data/lab.sqlite`。默认卷名含 Compose 项目名前缀，换项目名可能挂载新卷。演示入口只复用带有约定标识的库，标识检查不验证表结构或数据完整性。卷不能代替备份。
+
+**Rocky Linux 手工回归记录**（Day 52，依据本机终端输出）
+
+| 场景 | 容器 ID 前缀 | 按编号回查 |
+|---|---|---|
+| v1 临时库，重启 | `731376353fc6` 保持不变 | `DAY52-001` 从 200 变为 404 |
+| v2 命名卷，重启 | `efd86a4139af` 保持不变 | `DAY52-002` 两次均为 200 |
+| v2 删除并重建容器 | `efd86a4139af` → `13de5dfd66cf` | 仍为 200，工单 ID 1 和创建时间 `2026-12-26T09:11:21Z` 不变 |
+
+重建前后均挂载 `ebike-ai_workshop-data`，目标目录为 `/app/lab-data`。Windows 离线测试 `test_cases/test_workshop.py` 另行覆盖重开数据库、默认隔离和拒绝无标识库。上述结果仅覆盖离线演示。
+
 ## 第七周：Vue 维修工作台与自动化验证
 
 [第七周学习与实验](docs/week7-workshop.md)包含业务流程图、接口表、待确认 SQL、Vue 页面、Selenium 和 Locust 命令。工单关联测量、诊断建议及人工审核；修正保留 AI 原文。默认演练使用假模型和临时 SQLite，不能作为真实 MySQL 或模型质量证据。

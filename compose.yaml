@@ -1,0 +1,27 @@
+services:
+  workshop:
+    build: .
+    image: ebike-ai:v2
+    pull_policy: never
+    ports:
+      - "127.0.0.1:18007:18007"
+
+    volumes:
+      - workshop-data:/app/lab-data
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request, sys;
+          response = urllib.request.urlopen('http://127.0.0.1:18007/lab-info', timeout=3);
+          sys.exit(0 if response.status == 200 else 1)
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  workshop-data:

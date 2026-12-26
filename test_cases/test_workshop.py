@@ -33,6 +33,37 @@ def order(lab, number=None):
     return WorkOrderService(lab.connect).create_work_order(number or str(uuid4())[:32], 1, '灯不亮', 'CUSTOMER_STATEMENT')
 
 
+def test_persistent_lab_reopens_same_order(tmp_path):
+    """新建工作台实例后，按原编号读回完整工单。"""
+    path = tmp_path / 'lab.sqlite'
+    first = OfflineLab(path, reuse=True)
+    oid = order(first, 'DAY52-002')
+    original = WorkOrderService(first.connect).get_by_number('DAY52-002')
+    assert original['id'] == oid
+
+    reopened = OfflineLab(path, reuse=True)
+    assert WorkOrderService(reopened.connect).get_by_number('DAY52-002') == original
+    assert reopened.active_connections == 0
+
+
+def test_default_lab_rejects_existing_demo(tmp_path):
+    """普通演练不得复用持久化数据库。"""
+    path = tmp_path / 'lab.sqlite'
+    OfflineLab(path, reuse=True)
+    with pytest.raises(ValueError, match='不存在的新路径'):
+        OfflineLab(path)
+
+
+def test_persistent_lab_rejects_unmarked_database(tmp_path):
+    """即使表结构相同，也不能接管没有演示标识的数据库。"""
+    path = tmp_path / 'lab.sqlite'
+    OfflineLab(path)
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match='拒绝复用'):
+        OfflineLab(path, reuse=True)
+    assert path.read_bytes() == before
+
+
 def measurement(**changes):
     return dict(request_id=str(uuid4()), target_label='转换器输出', metric_code='VOLTAGE',
                 measurement_value='12.0', unit_code='V', source_type='SIMULATOR', **changes)

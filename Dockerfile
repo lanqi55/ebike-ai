@@ -35,6 +35,9 @@ COPY container_demo.py ./
 # 从第一阶段复制前端构建产物
 COPY --from=frontend /app/frontend/dist ./frontend/dist
 
+# 创建持久化数据目录，并将所有权交给运行用户
+RUN mkdir -p /app/lab-data && chown 10001:10001 /app/lab-data
+
 # 使用非 root 用户运行服务
 USER 10001
 

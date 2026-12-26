@@ -1,5 +1,6 @@
 """本机离线演练替身；SQLite 只供测试，不是生产数据库或 MySQL 验证。"""
 
+from contextlib import closing
 import argparse
 import json
 import re
@@ -88,16 +89,28 @@ class Connection:
 
 
 class OfflineLab:
-    """每次使用独立的新文件，避免覆盖已有演示数据。"""
-    def __init__(self, path, *, fail=False, delay=0):
+    """默认使用独立数据库，显式开启后允许复用演示数据库。"""
+
+    def __init__(self, path, *, fail=False, delay=0, reuse=False):
         self.path = str(path)
-        if Path(path).exists():
-            raise ValueError('演练数据库必须是不存在的新路径')
         self.lock = threading.RLock()
         self.active_connections = 0
         self.calls = 0
         self.fail = fail
         self.delay = delay
+
+        # 检查已有数据库是否允许复用
+        if Path(path).exists():
+            if not reuse:
+                raise ValueError('演练数据库必须是不存在的新路径')
+
+            # 只读检查数据库标识，避免误用其他数据库
+            uri = Path(path).resolve().as_uri() + '?mode=ro'
+            with closing(sqlite3.connect(uri, uri=True)) as db:
+                if db.execute('PRAGMA application_id').fetchone()[0] != 0x4542494B:
+                    raise ValueError('无法识别演示库，拒绝复用')
+            return
+
         with sqlite3.connect(path) as db:
             db.create_function('CHAR_LENGTH', 1, len)
             db.executescript('''
@@ -121,6 +134,10 @@ class OfflineLab:
             sql = sql.replace(' ON UPDATE CURRENT_TIMESTAMP(6)', '').replace('CURRENT_TIMESTAMP(6)', 'CURRENT_TIMESTAMP')
             sql = sql.replace(' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_cs', '')
             db.executescript(sql)
+
+            # 为持久化演示数据库设置专用标识
+            if reuse:
+                db.execute('PRAGMA application_id = 0x4542494B')
 
     def connect(self):
         return Connection(self)
