@@ -22,3 +22,14 @@ def test_work_order_not_found():
 
     assert response.status_code == 404
     assert response.json()["detail"]["code"] == "WORK_ORDER_NOT_FOUND"
+
+
+def test_homepage():
+    response = requests.get(
+        f"{BASE_URL}",
+        timeout=5
+    )
+
+    assert response.status_code == 200
+    assert "text/html" in response.headers["Content-Type"]
+    assert "电动车维修工作台" in response.text
