@@ -11,7 +11,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 
 from ebike_ai.config import PROJECT_ROOT, config
-from ebike_ai.evaluation.quality_runner import CONTRACT_VERSION, fingerprint, summarize
+from ebike_ai.evaluation.runner import CONTRACT_VERSION, fingerprint, summarize
 
 
 def source_revision():
@@ -37,13 +37,23 @@ def make_report(cases, records, *, mode, runs, max_iter, knowledge_version, data
                  "retry_delay": config.llm.retry_delay, "embedding_timeout": config.embedding.request_timeout,
                  "embedding_attempts": config.embedding.max_attempts, "search_top_k": config.embedding.search_top_k}
                 if mode == "live" else {"model": "fixed-contract-v1", "embedding": "fixed-vector-v1"})
+    return build_report(
+        cases, records, mode=mode, runs=runs, max_iter=max_iter, knowledge_version=knowledge_version,
+        dataset_version=dataset_version, settings=settings, label_status="unverified_legacy",
+        limitations="离线固定模型和合成来源仅验证契约；真实模式也使用测试集测量。历史标签未经维修师逐项确认，得分不是诊断准确率。延迟包含本机开销，不是容量压测。",
+    )
+
+
+def build_report(cases, records, *, mode, runs, max_iter, knowledge_version, dataset_version,
+                 settings, label_status, limitations):
+    """注入数据来源和模型配置，复用报告结构、比较及导出。"""
     return {"schema_version": CONTRACT_VERSION,
             "metadata": {"created_at": datetime.now(timezone.utc).isoformat(), "mode": mode,
                          "dataset_sha256": dataset_version, "selection_sha256": fingerprint([c["case_id"] for c in cases]),
                          "case_count": len(cases), "runs": runs, "max_iter": max_iter,
                          "knowledge_version": knowledge_version, "settings": settings, "source": source_revision(),
-                         "label_status": "unverified_legacy", "synthetic": mode == "offline",
-                         "limitations": "离线固定模型和合成来源仅验证契约；真实模式也使用测试集测量。历史标签未经维修师逐项确认，得分不是诊断准确率。延迟包含本机开销，不是容量压测。"},
+                         "label_status": label_status, "synthetic": mode == "offline",
+                         "limitations": limitations},
             "summary": summarize(records), "records": records}
 
 

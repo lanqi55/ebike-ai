@@ -1,9 +1,9 @@
 # Agent 可调用的硬件工具
 # 基于 read_hardware.py 封装为 Tool 对象
 
-from ebike_ai.read_hardware import get_latest_battery_data
+from ebike_ai.hardware.read import get_latest_battery_data
 from ebike_ai.core.tool_registry import Tool
-from ebike_ai.voltage_rules import battery_data_with_rules
+from ebike_ai.diagnosis.voltage_rules import battery_data_with_rules
 
 
 def create_hardware_tools():

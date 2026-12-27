@@ -70,7 +70,7 @@ def measurement_tool(snapshot):
 def run_diagnosis(symptom, snapshot):
     """正常入口仅组装本次请求的工具；没有模型配置时明确失败。"""
     # 离线替身不应加载真实模型和向量库依赖；首次真实调用时再导入。
-    from ebike_ai.agent_factory import build_agent
+    from ebike_ai.diagnosis.agent_factory import build_agent
     from ebike_ai.tools.knowledge_tools import create_knowledge_tools
 
     registry = ToolRegistry()

@@ -7,7 +7,7 @@ from pathlib import Path
 from langchain_core.embeddings import Embeddings
 from langchain_core.messages import AIMessage
 
-from ebike_ai.agent_factory import build_agent, build_llm
+from ebike_ai.diagnosis.agent_factory import build_agent, build_llm
 from ebike_ai.config import config
 from ebike_ai.core.tool_registry import Tool, ToolRegistry, SearchArguments
 from ebike_ai.evaluation.judges import (
@@ -16,7 +16,7 @@ from ebike_ai.evaluation.judges import (
 from ebike_ai.evaluation.quality_runner import fingerprint
 from ebike_ai.knowledge import validate_chunks
 from ebike_ai.tools.knowledge_tools import create_knowledge_tools
-from ebike_ai.voltage_rules import battery_data_with_rules
+from ebike_ai.diagnosis.voltage_rules import battery_data_with_rules
 
 OFFLINE_CONTENT = "合成契约片段：本车故障原因尚待确认，需补充检查依据，不能根据历史类比确认损坏。"
 OFFLINE_VERSION = fingerprint(OFFLINE_CONTENT)

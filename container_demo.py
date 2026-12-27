@@ -2,7 +2,7 @@ from pathlib import Path
 
 import uvicorn
 
-from scripts.week7_lab import OfflineLab, create_app
+from scripts.demo.workshop import OfflineLab, create_app
 
 
 if __name__ == "__main__":

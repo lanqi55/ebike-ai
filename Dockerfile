@@ -28,7 +28,7 @@ RUN pip install --no-cache-dir \
 
 # 复制后端源码和离线演练所需文件
 COPY src/ ./src/
-COPY scripts/week7_lab.py ./scripts/
+COPY scripts/demo/workshop.py ./scripts/demo/
 COPY sql/week7/01_workshop.sql ./sql/week7/
 COPY container_demo.py ./
 

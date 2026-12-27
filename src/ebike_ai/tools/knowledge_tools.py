@@ -1,6 +1,6 @@
 # Agent 可调用的知识库检索工具
 
-from ebike_ai.embedding_utils import MyDashScopeEmbedding
+from ebike_ai.knowledge.embedding_utils import MyDashScopeEmbedding
 from langchain_chroma import Chroma
 from ebike_ai.core.tool_registry import Tool, SearchArguments
 import json

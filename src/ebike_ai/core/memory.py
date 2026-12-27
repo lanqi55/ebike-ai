@@ -1,12 +1,6 @@
 # Agent 的"记忆"（记住之前的对话）
 
 from collections import deque
-from langchain_chroma import Chroma
-from ebike_ai.embedding_utils import MyDashScopeEmbedding
-from ebike_ai.config import config
-from pathlib import Path
-
-PROJECT_ROOT = Path(__file__).parent.parent.parent.parent  # src/ebike_ai/core/ 往上 4 层 = 项目根目录
 
 
 class ShortTermMemory:
@@ -35,7 +29,11 @@ class LongTermMemory:
     """长期案例记忆：Chroma 持久化存储，语义检索历史维修案例"""
 
     def __init__(self, persist_dir: str = None):
-        # 1. 持久化目录（放项目根目录 long_term_db）
+        # 短期对话和普通工具调用不依赖向量库。
+        from langchain_chroma import Chroma
+        from ebike_ai.knowledge.embedding_utils import MyDashScopeEmbedding
+        from ebike_ai.config import config, PROJECT_ROOT
+
         if persist_dir is None:
             persist_dir = str(PROJECT_ROOT / "long_term_db")
 

@@ -37,7 +37,7 @@ jobs:
       - name: 生成离线质量报告（不调用真实模型）
         run: python -m ebike_ai.evaluation.quality --mode offline --output reports/ci/quality
       - name: 验证失败定位与合成版本比较
-        run: python -m scripts.week6_quality_demo --output reports/ci/quality-demo
+        run: python -m scripts.demo.quality_demo --output reports/ci/quality-demo
       - name: 保存测试报告（含失败结果）
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
@@ -79,7 +79,7 @@ jobs:
         run: python -m pip install -e ".[dev,qa]"
       - name: 运行离线浏览器演练
         run: >-
-          python -m pytest test_cases/test_workshop_e2e.py --run-e2e
+          python -m pytest tests/e2e/test_workshop_e2e.py --run-e2e
           -m "not db" -q --junitxml=reports/week7/e2e.xml
       - name: 保存浏览器截图和日志
         if: ${{ always() }}

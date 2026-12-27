@@ -1,6 +1,6 @@
 from ebike_ai.evaluation.metrics import detect_hallucination
 from ebike_ai.core.tool_registry import ToolResult
-from ebike_ai.evidence import citation_problem
+from ebike_ai.diagnosis.evidence import citation_problem
 from ebike_ai.knowledge import validate_chunks
 import json
 

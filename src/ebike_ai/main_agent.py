@@ -1,6 +1,6 @@
 """命令行诊断：本次运行保留短期历史，不自动写入维修案例。"""
 
-from ebike_ai.agent_factory import build_agent
+from ebike_ai.diagnosis.agent_factory import build_agent
 from ebike_ai.core.failures import DiagnosisError
 from ebike_ai.core.tool_registry import SearchArguments
 from pydantic import ValidationError

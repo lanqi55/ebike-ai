@@ -31,3 +31,7 @@ PROJECT_STATUS.md
 reports/
 frontend/node_modules/
 frontend/dist/
+
+# 兼容旧评测脚本原地生成的文件
+/src/ebike_ai/evaluation/report.xlsx
+/src/ebike_ai/evaluation/report.png

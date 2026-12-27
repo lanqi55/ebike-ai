@@ -1,59 +1,50 @@
+"""兼容按用例汇总的评测入口。失败轮次按未通过计入旧报告。"""
 
-from ebike_ai.core.failures import DiagnosisError
+from ebike_ai.evaluation.runner import trials
 
 
 class AgentTester:
-    """通用 Agent 测试器：接收"建 agent 的函数" + Judge 列表，跑用例出报告"""
+    """按用例创建 Agent，注入评委、指标和输入字段。"""
 
-    def __init__(self, agent_factory, judges, metrics = None , runs=3):
-        self.agent_factory = agent_factory   # 函数：case → agent（每次调用新建一个）
-        self.judges = judges                 # Judge 列表（可插拔）
-        self.metrics = metrics or []         # ← 性能指标函数列表
-        self.runs = runs                     # 每个用例跑几次
+    def __init__(self, agent_factory, judges, metrics=None, runs=3, *, input_key="fault_text"):
+        if type(runs) is not int or runs < 1:
+            raise ValueError("运行次数必须是正整数")
+        self.agent_factory = agent_factory
+        self.judges = list(judges)
+        self.metrics = list(metrics or [])
+        self.runs = runs
+        self.input_key = input_key
+        names = [judge.name for judge in self.judges] + [metric.__name__ for metric in self.metrics]
+        reserved = {input_key, "category", "failure_count", "failure_codes", "insufficient_evidence_count"}
+        if len(names) != len(set(names)) or reserved.intersection(names):
+            raise ValueError("评委、指标和报告字段不能重名")
 
     def test(self, cases):
-        """跑测试：每个用例跑 runs 次，返回各维度通过率"""
+        """按原有口径汇总，未适用项不进入分母。"""
         results = []
         for case in cases:
-            passes_by_dim = {judge.name: [] for judge in self.judges}
-            metric_values = {m.__name__ : [] for m in self.metrics}
+            values = {j.name: [] for j in self.judges}
+            values.update({metric.__name__: [] for metric in self.metrics})
             failure_codes = []
             insufficient_count = 0
-
-            for _ in range(self.runs):
-                try:
-                    agent = self.agent_factory(case)
-                    answer, state = agent.run(case["fault_text"])
-                except DiagnosisError as exc:
-                    failure_codes.append(exc.code)
-                    for passes in passes_by_dim.values():
-                        passes.append(False)
-                    failed_state = exc.state or {"tool_trace": [], "iteration_count": 0,
-                                                 "status": "failed", "error_code": exc.code}
-                    for metric in self.metrics:
-                        metric_values[metric.__name__].append(metric(failed_state))
-                    continue
-                for judge in self.judges:
-                    r = judge.judge(case, answer, state)
-                    passes_by_dim[judge.name].append(r["passed"])
-
+            for trial in trials(case, self.agent_factory, input_key=self.input_key, runs=self.runs):
+                state = trial.state
+                failed = state.get("status") == "failed"
+                if failed:
+                    failure_codes.append(state.get("error_code") or "EVALUATION_INTERNAL_ERROR")
                 if state.get("status") == "insufficient_evidence":
                     insufficient_count += 1
-
+                for judge in self.judges:
+                    passed = False if failed else judge.judge(case, trial.answer, state)["passed"]
+                    values[judge.name].append(passed)
                 for metric in self.metrics:
-                    metric_values[metric.__name__].append(metric(state))
+                    values[metric.__name__].append(metric(state))
 
-            row = {"fault_text": case["fault_text"], "category": case["category"],
+            row = {self.input_key: case[self.input_key], "category": case["category"],
                    "failure_count": len(failure_codes), "failure_codes": failure_codes,
                    "insufficient_evidence_count": insufficient_count}
-            for name, passes in passes_by_dim.items():
-                valid = [p for p in passes if p is not None]
+            for name, scores in values.items():
+                valid = [score for score in scores if score is not None]
                 row[name] = sum(valid) / len(valid) if valid else None
-
-            for name, values in metric_values.items():
-                valid = [v for v in values if v is not None]
-                row[name] = sum(valid) / len(valid) if valid else None
-
             results.append(row)
-
         return results

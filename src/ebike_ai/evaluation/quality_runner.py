@@ -1,21 +1,13 @@
-"""逐轮质量与性能记录；保留失败和不适用项，不依赖真实模型。"""
+"""维修评测数据校验与历史报告字段适配。"""
 
-from collections import Counter
-from hashlib import sha256
 import json
 import math
 from pathlib import Path
 import time
 
-from ebike_ai.core.failures import DiagnosisError
+from ebike_ai.evaluation.runner import CONTRACT_VERSION, execute as run_cases, fingerprint, summarize
 
-CONTRACT_VERSION = 1
-STATUSES = ("passed", "failed", "skipped", "undetermined", "error")
-
-
-def fingerprint(value):
-    """规范化内容指纹，不受 JSON 缩进影响。"""
-    return sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False).encode()).hexdigest()
+__all__ = ["CONTRACT_VERSION", "execute", "fingerprint", "load_dataset", "summarize"]
 
 
 def load_dataset(path):
@@ -60,89 +52,7 @@ def load_dataset(path):
     return output
 
 
-def judge_result(judge, case, answer, state):
-    """统一结果状态，评委异常不终止其他维度，不保存原始异常。"""
-    try:
-        result = judge.judge(case, answer, state)
-        passed, score = result["passed"], result.get("score")
-        if passed is not None and type(passed) is not bool:
-            raise ValueError("评委通过字段非法")
-        if score is not None and (type(score) not in (int, float) or not math.isfinite(score) or not 0 <= score <= 1):
-            raise ValueError("评委分数非法")
-        status = ("passed" if passed else "failed") if passed is not None else (
-            "undetermined" if state.get("status") == "insufficient_evidence" else "skipped")
-        return {"name": judge.name, "status": status, "score": score,
-                "detail": str(result.get("detail", ""))}
-    except Exception:
-        return {"name": judge.name, "status": "error", "score": None, "detail": "JUDGE_ERROR：评委执行或返回格式异常"}
-
-
 def execute(cases, agent_factory, judges, *, runs=1, clock=time.perf_counter):
-    """每次独立建 Agent，记录全部轮次和全部工具调用，包括失败调用。"""
-    if type(runs) is not int or not 1 <= runs <= 5:
-        raise ValueError("运行次数须为 1–5")
-    if len({j.name for j in judges}) != len(judges):
-        raise ValueError("评委名称不能重复")
-    records = []
-    for case in cases:
-        for run in range(1, runs + 1):
-            start = clock()
-            answer, error = "", None
-            try:
-                answer, state = agent_factory(case).run(case["fault_text"])
-            except DiagnosisError as exc:
-                error, state = exc.code, exc.state or {}
-            except Exception:
-                error, state = "EVALUATION_INTERNAL_ERROR", {}
-            duration = max(0.0, clock() - start)
-            status = "failed" if error else state.get("status", "completed")
-            if status not in {"completed", "insufficient_evidence", "failed"}:
-                status, error = "failed", "EVALUATION_STATE_INVALID"
-            error = error or state.get("error_code")
-            trace = state.get("tool_trace", [])
-            timings = [t["elapsed"] for t in trace if type(t.get("elapsed")) in (int, float)
-                       and math.isfinite(t["elapsed"]) and t["elapsed"] >= 0]
-            successes = sum(t.get("success") is True for t in trace)
-            results = ([{"name": j.name, "status": "skipped", "score": None,
-                         "detail": "AGENT_FAILED：该轮没有可评判答案"} for j in judges]
-                       if status == "failed" else [judge_result(j, case, answer, state) for j in judges])
-            records.append({"case_id": case["case_id"], "run": run, "category": case["category"],
-                            "fault_text": case["fault_text"], "label_status": case["label_status"],
-                            "status": status, "error_code": error or state.get("error_code"),
-                            "answer": answer, "judges": results,
-                            "metrics": {"duration_seconds": duration, "tool_calls": len(trace),
-                                        "tool_successes": successes, "tool_timed_calls": len(timings),
-                                        "tool_elapsed_seconds": sum(timings),
-                                        "tool_success_rate": successes / len(trace) if trace else None,
-                                        "tool_latency_seconds": sum(timings) / len(timings) if timings else None,
-                                        "max_iter_reached": error == "AGENT_ITERATION_LIMIT"},
-                            "evidence": {"hardware_data": state.get("hardware_data", ""),
-                                         "retrieved_docs": state.get("retrieved_docs", ""), "tool_trace": trace}})
-    return records
-
-
-def summarize(records):
-    """质量分母含评委错误，另列跳过/无法判定；性能按调用加权而非平均百分比。"""
-    dimensions = {}
-    for row in records:
-        for judge in row["judges"]:
-            counts = dimensions.setdefault(judge["name"], dict.fromkeys(STATUSES, 0))
-            counts[judge["status"]] += 1
-    for counts in dimensions.values():
-        denominator = counts["passed"] + counts["failed"] + counts["error"]
-        counts.update(denominator=denominator, pass_rate=counts["passed"] / denominator if denominator else None)
-    calls = sum(r["metrics"]["tool_calls"] for r in records)
-    success = sum(r["metrics"]["tool_successes"] for r in records)
-    timed = sum(r["metrics"]["tool_timed_calls"] for r in records)
-    durations = sorted(r["metrics"]["duration_seconds"] for r in records)
-    return {"run_count": len(records), "statuses": dict(Counter(r["status"] for r in records)),
-            "judges": dimensions, "tool_calls": calls, "tool_successes": success,
-            "tool_success_rate": success / calls if calls else None, "tool_timed_calls": timed,
-            "tool_latency_seconds": sum(r["metrics"]["tool_elapsed_seconds"] for r in records) / timed if timed else None,
-            "max_iter_count": sum(r["metrics"]["max_iter_reached"] for r in records),
-            "duration_p95_seconds": durations[math.ceil(len(durations) * 0.95) - 1] if durations else None,
-            "attention": [{"case_id": r["case_id"], "run": r["run"], "status": r["status"],
-                           "error_code": r["error_code"],
-                           "judges": [j["name"] for j in r["judges"] if j["status"] in {"failed", "error", "undetermined"}]}
-                          for r in records if r["status"] != "completed"
-                          or any(j["status"] in {"failed", "error", "undetermined"} for j in r["judges"])]}
+    """保留维修报告的输入列名和测量、检索证据。"""
+    return run_cases(cases, agent_factory, judges, runs=runs, clock=clock, input_key="fault_text",
+                     evidence_fields=("hardware_data", "retrieved_docs"))

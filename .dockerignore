@@ -1,0 +1,23 @@
+# 仅传入多阶段构建需要的源码，避免本机依赖和报告覆盖镜像内容
+**
+!frontend/
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/vite.config.js
+!frontend/src/
+!frontend/src/**
+!src/
+!src/ebike_ai/
+!src/ebike_ai/**
+!scripts/
+!scripts/demo/
+!scripts/demo/workshop.py
+!sql/
+!sql/week7/
+!sql/week7/01_workshop.sql
+!container_demo.py
+**/__pycache__/
+**/*.pyc
+**/report.xlsx
+**/report.png

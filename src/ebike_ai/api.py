@@ -7,10 +7,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ConfigDict
 
 from langchain_community.chat_models import ChatTongyi
-from ebike_ai.agent_factory import build_agent
+from ebike_ai.diagnosis.agent_factory import build_agent
 from ebike_ai.config import config
-from ebike_ai.work_order_api import router as work_order_router
-from ebike_ai.workshop_api import router as workshop_router
+from ebike_ai.routers.work_order import router as work_order_router
+from ebike_ai.routers.workshop import router as workshop_router
 from ebike_ai.core.failures import DiagnosisError
 from ebike_ai.utils.logger import get_logger
 
